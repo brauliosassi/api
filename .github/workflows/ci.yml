@@ -1,0 +1,108 @@
+# ============================================================
+# PIPELINE DE INTEGRAÇÃO CONTÍNUA (CI) - Spring Boot API
+# ============================================================
+# O que é este arquivo?
+#   Este é um "workflow" do GitHub Actions. Ele define uma série
+#   de passos automáticos que rodam toda vez que você faz um push
+#   ou abre um Pull Request no GitHub.
+#
+# Por que usar CI?
+#   - Garante que o código compila antes de ir para produção
+#   - Roda os testes automaticamente
+#   - Gera o artefato (.jar) pronto para deploy
+# ============================================================
+
+# Nome do pipeline (aparece na aba "Actions" do GitHub)
+name: CI - Build e Testes
+
+# ============================================================
+# GATILHOS (on:)
+# Define QUANDO este pipeline vai rodar automaticamente.
+# ============================================================
+on:
+  # Roda quando há push nas branches listadas
+  push:
+    branches:
+      - main       # branch principal
+      - develop    # branch de desenvolvimento (ajuste conforme seu fluxo)
+
+  # Roda quando alguém abre ou atualiza um Pull Request para a main
+  pull_request:
+    branches:
+      - main
+
+  # Permite disparar o pipeline manualmente pela interface do GitHub
+  workflow_dispatch:
+
+# ============================================================
+# JOBS (jobs:)
+# Um job é um conjunto de passos que roda em uma máquina virtual.
+# Você pode ter vários jobs; por padrão eles rodam em paralelo.
+# ============================================================
+jobs:
+
+  # -----------------------------------------------------------
+  # JOB: build-and-test
+  # Responsável por compilar o projeto e rodar os testes.
+  # -----------------------------------------------------------
+  build-and-test:
+
+    # Nome amigável que aparece na interface do GitHub
+    name: 🏗️ Build e Testes
+
+    # Sistema operacional da máquina virtual que vai rodar o job.
+    # "ubuntu-latest" é gratuito e o mais comum para Java.
+    runs-on: ubuntu-latest
+
+    # ----------------------------------------------------------
+    # STEPS (steps:)
+    # Cada step é um passo dentro do job. Rodam em sequência.
+    # ----------------------------------------------------------
+    steps:
+
+      # PASSO 1: Checkout do código
+      # Baixa o código do repositório para dentro da máquina virtual.
+      # Sem este passo, a máquina não teria acesso ao seu código!
+      - name: 📥 Fazer checkout do código
+        uses: actions/checkout@v4
+
+      # PASSO 2: Configurar o Java
+      # Instala e configura o Java na versão correta (11, conforme pom.xml).
+      # "temurin" é a distribuição OpenJDK mantida pela Eclipse Foundation.
+      - name: ☕ Configurar Java 11
+        uses: actions/setup-java@v4
+        with:
+          java-version: '11'
+          distribution: 'temurin'
+
+          # Cache do Maven: salva as dependências baixadas entre execuções.
+          # Isso torna o pipeline muito mais rápido nas próximas rodadas!
+          cache: 'maven'
+
+      # PASSO 3: Compilar o projeto
+      # "mvn compile" baixa as dependências e compila os arquivos .java.
+      # A flag "-B" (batch mode) deixa o output mais limpo nos logs do CI.
+      - name: 🔨 Compilar o projeto
+        run: mvn -B compile
+
+      # PASSO 4: Rodar os testes
+      # "mvn test" roda todos os testes unitários (arquivos *Test.java).
+      # O pipeline falha aqui se algum teste não passar — ótimo!
+      - name: 🧪 Rodar os testes
+        run: mvn -B test
+
+      # PASSO 5: Empacotar a aplicação (gerar o .jar)
+      # "mvn package -DskipTests" gera o arquivo .jar final.
+      # Usamos -DskipTests porque os testes já rodaram no passo anterior.
+      - name: 📦 Gerar o pacote (.jar)
+        run: mvn -B package -DskipTests
+
+      # PASSO 6: Fazer upload do .jar como artefato
+      # Isso salva o .jar gerado dentro do próprio GitHub por 7 dias.
+      # Você pode baixá-lo manualmente na aba "Actions" do GitHub.
+      - name: 📤 Salvar o .jar como artefato do GitHub
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-jar
+          path: target/*.jar
+          retention-days: 7
